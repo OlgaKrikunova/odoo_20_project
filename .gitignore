@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local Odoo configuration and runtime data
+/odoo_20_dev.conf
+/.odoo-data/
