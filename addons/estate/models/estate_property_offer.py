@@ -47,6 +47,7 @@ class EstatePropertyOffer(models.Model):
                 record.status = 'accepted'
                 record.property_id.selling_price = record.price
                 record.property_id.partner_id = record.partner_id
+                record.property_id.state = 'offer_accepted'
         return True
 
     def action_refuse(self):
@@ -59,3 +60,25 @@ class EstatePropertyOffer(models.Model):
         'CHECK(price > 0)',
         'The offer price must be greater than 0',
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        max_prices = {}
+        for vals in vals_list:
+            missing = [name for name in('property_id', 'price') if name not in vals]
+            defaults = self.default_get(missing) if missing else {}
+            property_id = vals.get('property_id', defaults.get('property_id'))
+            price = vals.get('price', defaults.get('price', 0.0))
+            if not property_id:
+                raise UserError('Select a property for the offer.')
+            if property_id not in max_prices:
+                property_record = self.env['estate.property'].browse(property_id)
+                max_prices[property_id] = property_record.best_price
+
+            if price < max_prices[property_id]:
+                raise UserError('The offer must be at least as high as the best existing offer.')
+            max_prices[property_id] = price
+        offers = super().create(vals_list)
+        for offer in offers:
+            offer.property_id.state = 'offer_received'
+        return offers
